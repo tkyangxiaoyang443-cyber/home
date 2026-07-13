@@ -104,13 +104,9 @@ TEMPLATE = """<!doctype html>
     <ul>__MIRROR_ITEMS__</ul>
   </div>
 
-  <div class="card tg">
-    <h2>防失联频道</h2>
-    <a href="__TG__">✈️ Telegram：__TG__</a>
-  </div>
-
+__TG_BLOCK__
   <p class="warn">⚠️ 防假冒声明：本站全部地址以本页为准，本页未列出的域名一律与我们无关，
-     谨防钓鱼仿冒。地址变更会第一时间更新本页与 TG 频道。</p>
+     谨防钓鱼仿冒。地址变更会第一时间更新本页。</p>
 
   <footer>本页无统计、无 Cookie、不加载任何第三方资源</footer>
 </main>
@@ -170,6 +166,13 @@ ITEM_T = ('<li><span class="dot" data-url="{u}"></span>'
           '<span class="st" data-url="{u}"></span>'
           '<button class="copy" data-url="{u}">复制</button></li>')
 
+# TG 元素保留：addresses.json 的 tg 字段留空 = 整块隐藏，填回链接即恢复
+TG_BLOCK_T = """  <div class="card tg">
+    <h2>防失联频道</h2>
+    <a href="{tg}">✈️ Telegram：{tg}</a>
+  </div>
+"""
+
 
 def main() -> None:
     with open(DATA, "r", encoding="utf-8") as f:
@@ -180,11 +183,12 @@ def main() -> None:
         json.dump(d, f, ensure_ascii=False, indent=2)
         f.write("\n")
 
+    tg = str(d.get("tg") or "").strip()
     html = (TEMPLATE
             .replace("__SITE_NAME__", d["site_name"])
             .replace("__PRIMARY__", d["primary"])
             .replace("__UPDATED__", d["updated"])
-            .replace("__TG__", d["tg"])
+            .replace("__TG_BLOCK__", TG_BLOCK_T.format(tg=tg) if tg else "")
             .replace("__BACKUP_ITEMS__",
                      "\n".join(ITEM_T.format(u=u) for u in d["backups"]))
             .replace("__MIRROR_ITEMS__",
