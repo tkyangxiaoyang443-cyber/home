@@ -1,0 +1,12 @@
+{
+  "site_name": "示例站名",
+  "primary": "https://main.example.xyz",
+  "backups": [
+    "https://backup1.example.xyz"
+  ],
+  "nav_mirrors": [
+    "https://nav.example.xyz"
+  ],
+  "tg": "https://t.me/example",
+  "updated": "2026-07-13"
+}
