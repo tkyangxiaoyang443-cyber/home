@@ -1,11 +1,12 @@
 {
   "site_name": "示例站名",
-  "primary": "https://main.example.xyz",
+  "primary": "https://4273589.xyz",
   "backups": [
-    "https://backup1.example.xyz"
+    "https://3298475.xyz",
+    "https://2975892.xyz"
   ],
   "nav_mirrors": [
-    "https://nav.example.xyz"
+    "https://534752.xyz"
   ],
   "tg": "https://t.me/example",
   "updated": "2026-07-13"
