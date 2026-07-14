@@ -19,7 +19,8 @@
 2. `python 更新发布页.py`
 3. `git add -A && git commit -m "更新地址" && git push`
 4. 所有镜像平台监听同一仓库，push 后几分钟内全部自动更新
-5. TG 频道同步发一条公告
+
+注：`tg` 字段留空 = 页面隐藏 TG 整块（当前策略：不引流 TG）；填回链接即恢复。
 
 ## 部署（一仓库多镜像）
 
@@ -49,9 +50,9 @@ git push -u origin master
 
 ## 待办
 
+- [x] 买域名并填入 json（发布页 534752.xyz / 主站 4273589.xyz / 备用 3298475、2975892.xyz）
+- [x] 主站页脚加本页链接、根目录放 favicon.ico
 - [ ] 定站名（改 `addresses.json` 的 `site_name`）
-- [ ] 买发布页专用域名 + 主站域名，填入 json
 - [ ] 推 GitHub、接 CF Pages / GitHub Pages 镜像
-- [ ] TG 频道建好后替换 `tg` 字段
-- [ ] 主站页脚加本页链接、根目录放 favicon.ico
 - [ ] 演练一次完整换地址流程
+- 暂缓：TG 不引流（元素保留，`tg` 字段填回即恢复）
