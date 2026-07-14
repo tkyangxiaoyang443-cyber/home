@@ -22,6 +22,7 @@ import time
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "addresses.json")
 OUT = os.path.join(ROOT, "index.html")
+LAUNCHER_OUT = os.path.join(ROOT, "启动器.html")   # 塞进压缩包的离线跳转页
 
 TEMPLATE = """<!doctype html>
 <html lang="zh-CN">
@@ -173,6 +174,123 @@ TG_BLOCK_T = """  <div class="card tg">
   </div>
 """
 
+# ==================== 压缩包内离线启动器 ====================
+# 用户解压后双击 → JS 用 favicon 图片探针按顺序探发布页镜像 → 跳到活着的那个；
+# 全挂 / JS 被禁 → 显示地址明文兜底（默认可见，JS 只在探测期间临时隐藏）。
+# 跳「发布页」而非主站：发布页域名是永久锚点，主站会轮换，跳发布页才能拿到当前主站地址。
+LAUNCHER_ITEM_T = ('<li><a href="{u}" rel="noopener">{u}</a>'
+                   '<button class="copy" data-url="{u}">复制</button></li>')
+
+LAUNCHER_TEMPLATE = """<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__SITE_NAME__ · 入口</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --fg:#1c2430; --muted:#67707e;
+    --accent:#2563eb; --line:#e4e7ec; --warn-bg:#fff7ed; --warn-line:#fed7aa;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#10151d; --card:#1a212c; --fg:#e7ecf3; --muted:#8b95a3;
+      --accent:#3b82f6; --line:#2a3342; --warn-bg:#2a2118; --warn-line:#5c4326;
+    }
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--fg);
+       font:16px/1.7 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+       display:flex;justify-content:center;padding:32px 16px}
+  main{width:100%;max-width:560px}
+  h1{font-size:26px;letter-spacing:.5px;text-align:center;margin-bottom:16px}
+  #status{text-align:center;color:var(--muted);padding:24px 0;font-size:15px}
+  .spin{display:inline-block;width:16px;height:16px;margin-right:8px;vertical-align:-3px;
+        border:2px solid var(--muted);border-top-color:transparent;border-radius:50%;
+        animation:sp .8s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .lead{color:var(--muted);font-size:14px;margin-bottom:14px;text-align:center}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;
+        padding:16px 18px;margin-bottom:14px}
+  .card h2{font-size:13px;color:var(--muted);font-weight:600;margin-bottom:10px;
+           letter-spacing:1px}
+  ul{list-style:none}
+  li{display:flex;align-items:center;gap:8px;padding:9px 0;
+     border-bottom:1px solid var(--line);word-break:break-all}
+  li:last-child{border-bottom:none}
+  li a{color:var(--accent);text-decoration:none;flex:1;font-size:15px;font-weight:600}
+  .copy{flex:none;border:1px solid var(--line);background:transparent;
+        color:var(--muted);border-radius:6px;font-size:12px;padding:3px 10px;cursor:pointer}
+  .copy:hover{color:var(--accent);border-color:var(--accent)}
+  .warn{background:var(--warn-bg);border:1px solid var(--warn-line);
+        border-radius:10px;padding:12px 14px;font-size:13px;color:var(--fg)}
+  footer{text-align:center;color:var(--muted);font-size:12px;margin-top:18px}
+</style>
+</head>
+<body>
+<main>
+  <h1>__SITE_NAME__</h1>
+  <p id="status" style="display:none"><span class="spin"></span>正在为你查找可用入口，请稍候…</p>
+  <div id="manual">
+    <p class="lead">打开下面任一地址即可进入（推荐前面的官方发布页）</p>
+    <div class="card">
+      <h2>官方地址发布页（永久入口）</h2>
+      <ul>__MIRROR_ITEMS__</ul>
+    </div>
+    <div class="card">
+      <h2>主站地址（备选）</h2>
+      <ul>__SITE_ITEMS__</ul>
+    </div>
+    <p class="warn">⚠️ 认准以上地址，本列表以外的域名一律与我们无关，谨防仿冒。</p>
+  </div>
+  <footer>本文件随资源附带，方便你日后找回本站 · 无统计、不联网上报</footer>
+</main>
+
+<script type="application/json" id="data">__DATA_JSON__</script>
+<script>
+(function(){
+  "use strict";
+  var data = {}; try{ data = JSON.parse(document.getElementById("data").textContent); }catch(e){}
+  var mirrors = data.nav_mirrors || [];
+  var statusEl = document.getElementById("status"), manualEl = document.getElementById("manual");
+  var jumped = false;
+  /* JS 可用：先进入"查找中"，探测失败再把明文列表放出来。JS 被禁则列表本就可见。 */
+  if(mirrors.length){ statusEl.style.display = ""; manualEl.style.display = "none"; }
+  function showManual(){ if(jumped) return; statusEl.style.display="none"; manualEl.style.display=""; }
+  /* favicon 图片探针：file:// 与跨域都可用；按顺序试，先活的先跳（优先靠前的镜像）。 */
+  function tryNext(i){
+    if(jumped) return;
+    if(i >= mirrors.length){ showManual(); return; }
+    var url = mirrors[i], img = new Image(), done = false;
+    var t = setTimeout(function(){ if(!done){ done=true; tryNext(i+1); } }, 4500);
+    img.onload  = function(){ if(!done){ done=true; clearTimeout(t); jumped=true; location.href=url; } };
+    img.onerror = function(){ if(!done){ done=true; clearTimeout(t); tryNext(i+1); } };
+    img.src = url.replace(/\\/+$/, "") + "/favicon.ico?_=" + Date.now();
+  }
+  tryNext(0);
+  /* 复制按钮 */
+  document.querySelectorAll(".copy").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      var text = btn.dataset.url, ok = function(){
+        btn.textContent = "已复制"; setTimeout(function(){ btn.textContent = "复制"; }, 1500);
+      };
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(text).then(ok, fb);
+      } else { fb(); }
+      function fb(){
+        var ta = document.createElement("textarea");
+        ta.value = text; document.body.appendChild(ta); ta.select();
+        try{ document.execCommand("copy"); ok(); }catch(e){}
+        document.body.removeChild(ta);
+      }
+    });
+  });
+})();
+</script>
+</body>
+</html>
+"""
+
 
 def main() -> None:
     with open(DATA, "r", encoding="utf-8") as f:
@@ -197,9 +315,22 @@ def main() -> None:
     with open(OUT, "w", encoding="utf-8") as f:
         f.write(html)
 
+    # ---- 压缩包内启动器：跳发布页镜像，兜底列主站地址 ----
+    site_addrs = [d["primary"], *d["backups"]]
+    launcher = (LAUNCHER_TEMPLATE
+                .replace("__SITE_NAME__", d["site_name"])
+                .replace("__MIRROR_ITEMS__",
+                         "\n".join(LAUNCHER_ITEM_T.format(u=u) for u in d["nav_mirrors"]))
+                .replace("__SITE_ITEMS__",
+                         "\n".join(LAUNCHER_ITEM_T.format(u=u) for u in site_addrs))
+                .replace("__DATA_JSON__", json.dumps(d, ensure_ascii=False)))
+    with open(LAUNCHER_OUT, "w", encoding="utf-8") as f:
+        f.write(launcher)
+
     n = 1 + len(d["backups"]) + len(d["nav_mirrors"])
     print(f"已生成 index.html：站名「{d['site_name']}」，共 {n} 个地址，"
           f"更新时间 {d['updated']}")
+    print(f"已生成 启动器.html：跳发布页镜像 {len(d['nav_mirrors'])} 个、兜底主站 {len(site_addrs)} 个")
     print("下一步：git add -A && git commit -m \"更新地址\" && git push")
 
 
